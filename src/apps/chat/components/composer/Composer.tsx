@@ -465,8 +465,9 @@ function Composer(props: {
       addSnackbar({ key: 'chat-mic-running', message: 'Please wait for the microphone to finish.', type: 'info' });
       return;
     }
-    await handleSendAction(chatExecuteMode, composeText); // 'chat/write/...' button
-  }, [chatExecuteMode, composeText, handleFinishMicAndSend, handleSendAction, micIsRunning, recognitionState.isActive]);
+    const textToSend = composeText || composerTextAreaRef.current?.value || '';
+    await handleSendAction(chatExecuteMode, textToSend); // 'chat/write/...' button
+  }, [chatExecuteMode, composeText, composerTextAreaRef, handleFinishMicAndSend, handleSendAction, micIsRunning, recognitionState.isActive]);
 
   const handleSendTextBeamClicked = React.useCallback(async () => {
     if (micIsRunning) {
@@ -474,10 +475,10 @@ function Composer(props: {
       return;
     }
     if (composeText) {
-      await handleSendAction('beam-content', composeText); // 'beam' button
+      await handleSendAction('beam-content', composeText);
     } else {
       if (targetConversationId)
-        void onConversationBeamEdit(targetConversationId); // beam-edit conversation
+        void onConversationBeamEdit(targetConversationId);
     }
   }, [composeText, handleSendAction, micIsRunning, onConversationBeamEdit, targetConversationId]);
 
@@ -526,7 +527,7 @@ function Composer(props: {
     const cHandler = ConversationsManager.getHandler(conversationId);
     const messageToEmbed = cHandler.historyFindMessageOrThrow(messageId);
     if (messageToEmbed) {
-      const fragmentsCopy = duplicateDMessageFragments(messageToEmbed.fragments, true); // [attach] deep copy a message's fragments to attach to ego
+      const fragmentsCopy = duplicateDMessageFragments(messageToEmbed.fragments, true);
       if (fragmentsCopy.length) {
         const chatTitle = cHandler.title() ?? '';
         const messageText = messageFragmentsReduceText(fragmentsCopy);
@@ -567,14 +568,14 @@ function Composer(props: {
 
       // Alt (Windows) or Option (Mac) + Enter: append the message instead of sending it
       if (e.altKey && !e.metaKey && !e.ctrlKey) {
-        if (await handleSendAction('append-user', composeText)) // 'alt+enter' -> write
+        if (await handleSendAction('append-user', composeText))
           e.stopPropagation();
         return e.preventDefault();
       }
 
       // Ctrl (Windows) or Command (Mac) + Enter: send for beaming
       if (e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (await handleSendAction('beam-content', composeText)) // 'ctrl+enter' -> beam
+        if (await handleSendAction('beam-content', composeText))
           e.stopPropagation();
         return e.preventDefault();
       }
@@ -584,21 +585,12 @@ function Composer(props: {
         touchShiftEnter();
       if (getUIEnterIsNewline() ? e.shiftKey : !e.shiftKey) {
         if (!assistantAbortible)
-          await handleSendAction(chatExecuteMode, composeText); // enter -> send
+          await handleSendAction(chatExecuteMode, composeText);
         return e.preventDefault();
       }
     }
 
   }, [actileInterceptKeydown, assistantAbortible, chatExecuteMode, composeText, handleSendAction, touchShiftEnter]);
-
-
-  // Focus mode
-
-  // const handleFocusModeOn = React.useCallback(() => setIsFocusedMode(true), [setIsFocusedMode]);
-
-  // const handleFocusModeOff = React.useCallback(() => setIsFocusedMode(false), [setIsFocusedMode]);
-
-  // useMediaSessionCallbacks({ play: toggleRecognition, pause: toggleRecognition });
 
 
   // Minimize
@@ -642,13 +634,10 @@ function Composer(props: {
   useGlobalShortcuts('ChatComposer', React.useMemo(() => {
     const composerShortcuts: ShortcutObject[] = [];
     if (showChatAttachments) {
-      composerShortcuts.push({ key: 'f', ctrl: true, shift: true, action: () => openFileForAttaching(true, handleAttachFiles), description: 'Attach File' /*, startDecoratorIcon: AddRoundedIcon as ShortcutObject['startDecoratorIcon'] */ });
+      composerShortcuts.push({ key: 'f', ctrl: true, shift: true, action: () => openFileForAttaching(true, handleAttachFiles), description: 'Attach File' });
       composerShortcuts.push({ key: 'l', ctrl: true, shift: true, action: openWebInputDialog, description: 'Attach Link' });
       if (supportsClipboardRead())
-        composerShortcuts.push({ key: 'v', ctrl: true, shift: true, action: attachAppendClipboardItems, description: 'Attach Clipboard' /*, startDecoratorIcon: AddRoundedIcon as ShortcutObject['startDecoratorIcon'] */ });
-      // Future: keep reactive state here to support Live Screen Capture and more
-      // if (supportsScreenCapture)
-      //   composerShortcuts.push({ key: 's', ctrl: true, shift: true, action: openScreenCaptureDialog, description: 'Attach Screen Capture' });
+        composerShortcuts.push({ key: 'v', ctrl: true, shift: true, action: attachAppendClipboardItems, description: 'Attach Clipboard' });
     }
     if (recognitionState.isActive) {
       composerShortcuts.push({ key: 'm', ctrl: true, action: handleFinishMicAndSend, description: 'Mic · Send', disabled: !recognitionState.hasSpeech || sendStarted, endDecoratorIcon: TelegramIcon as any, level: 4 });
@@ -661,7 +650,6 @@ function Composer(props: {
     } else if (browserSpeechRecognitionCapability().mayWork)
       composerShortcuts.push({
         key: 'm', ctrl: true, action: () => {
-          // steal focus from the textarea, in case it has - so that enter cannot work against us
           (document.activeElement as HTMLElement)?.blur?.();
           toggleRecognition(false);
         }, description: 'Microphone',
@@ -695,7 +683,7 @@ function Composer(props: {
     micContinuation ? null
       : isAppend ? <SendIcon sx={{ fontSize: 18 }} />
         : isReAct ? <PsychologyIcon />
-          : isTextBeam ? <ChatBeamIcon /> /* <GavelIcon /> */
+          : isTextBeam ? <ChatBeamIcon />
             : isDraw ? <PhPaintBrush />
               : <TelegramIcon />;
 
@@ -734,10 +722,7 @@ function Composer(props: {
   }
 
   const stableGridSx: SxProps = React.useMemo(() => ({
-    // basically a position:relative to enable the inner drop area
     ...dragContainerSx,
-    // This used to be in the outer box, but we put it here instead
-    // p: { xs: 1, md: 2 },
   }), [dragContainerSx]);
 
   return (
@@ -750,7 +735,6 @@ function Composer(props: {
 
       {!isMobile && labsShowShortcutBar && <StatusBarMemo toggleMinimized={handleToggleMinimized} isMinimized={isMinimized} />}
 
-      {/* This container is here just to let the potential statusbar fill the whole space, so we moved the padding here and not in the parent */}
       <Box sx={(!isMinimized || isMobile || !labsShowShortcutBar) ? paddingBoxSx : minimizedSx}>
 
         <Grid
@@ -781,7 +765,7 @@ function Composer(props: {
                     canBrowse={browseCapability.mayWork}
                     hasScreenCapture={supportsScreenCapture}
                     hasCamera={supportsCameraCapture()}
-                    onlyImages={false /* because if yes, we only show the attach files above */}
+                    onlyImages={false}
                     onAttachClipboard={attachAppendClipboardItems}
                     onAttachFiles={handleAttachFiles}
                     onAttachScreenCapture={handleAttachScreenCapture}
@@ -825,18 +809,17 @@ function Composer(props: {
             {/* Top: Textarea & Mic & Overlays, Bottom, Attachment Drafts */}
             <Box sx={{
               flexGrow: 1,
-              // layout
               display: 'flex',
               flexDirection: 'column',
               gap: 1,
-              minWidth: 120, // flex: enable X-scrolling (resetting any possible minWidth due to the attachment drafts)
+              minWidth: 120,
             }}>
 
               {/* Text Edit + Mic buttons + MicOverlay */}
-              <Box sx={{ position: 'relative' /* for Mic overlay */, height: '100%' }}>
+              <Box sx={{ position: 'relative', height: '100%' }}>
 
                 {/* Edit box with inner Token Progress bar */}
-                <Box sx={{ position: 'relative' /* for TokenBadge & TokenProgress */, height: '100%' }}>
+                <Box sx={{ position: 'relative', height: '100%' }}>
 
                   <Textarea
                     variant='outlined'
@@ -849,8 +832,6 @@ function Composer(props: {
                     onChange={handleTextareaTextChange}
                     onKeyDown={handleTextareaKeyDown}
                     onPasteCapture={handleAttachCtrlV}
-                    // onFocusCapture={handleFocusModeOn}
-                    // onBlurCapture={handleFocusModeOff}
                     endDecorator={isDraw
                       ? <ComposerTextAreaDrawActions
                         composerText={composeText}
@@ -897,7 +878,6 @@ function Composer(props: {
                         enterKeyHint: enterIsNewline ? 'enter' : 'send',
                         sx: {
                           ...(recognitionState.isAvailable && { pr: { md: 5 } }),
-                          // mb: 0.5, // no need; the outer container already has enough p (for TokenProgressbar)
                         },
                         ref: composerTextAreaRef,
                       },
@@ -947,7 +927,6 @@ function Composer(props: {
                     color='primary' variant='soft'
                     sx={{
                       position: 'absolute', bottom: 0, left: 0, right: 0, top: 0,
-                      // alignItems: 'center', justifyContent: 'center',
                       border: '1px solid',
                       borderColor: 'primary.solidBg',
                       borderRadius: 'sm',
@@ -957,16 +936,12 @@ function Composer(props: {
                       pr: { xs: 1.5, md: 5 },
                       py: 0.625,
                       overflow: 'auto',
-                      // '[data-joy-color-scheme="light"] &': {
-                      //   backgroundColor: 'primary.50',
-                      // },
                     }}>
                     <Typography sx={{
                       color: 'primary.softColor',
                       lineHeight: lineHeightTextareaMd,
                       '& > .preceding': {
                         color: 'primary.softDisabledColor',
-                        // color: 'rgba(var(--joy-palette-primary-mainChannel) / 0.6)',
                         overflowWrap: 'break-word',
                         textWrap: 'wrap',
                         whiteSpaceCollapse: 'preserve',
@@ -1021,10 +996,10 @@ function Composer(props: {
                 {isMobile && (showChatExtras
                     ? (composerQuickButton === 'call' && speechMayWork
                       ? <ButtonCallMemo isMobile disabled={noConversation || noLLM} onClick={handleCallClicked} />
-                      : <ButtonBeamMemo isMobile disabled={noConversation /*|| noLLM*/} color={beamButtonColor} hasContent={!!composeText} onClick={handleSendTextBeamClicked} />)
+                      : <ButtonBeamMemo isMobile disabled={noConversation} color={beamButtonColor} hasContent={!!composeText} onClick={handleSendTextBeamClicked} />)
                     : isDraw
                       ? <ButtonOptionsDraw isMobile onClick={handleDrawOptionsClicked} sx={{ mr: { xs: 1, md: 2 } }} />
-                      : <IconButton disabled sx={{ mr: { xs: 1, md: 2 } }} />
+                      : <IconButton disabled aria-label='No actions' sx={{ mr: { xs: 1, md: 2 } }} />
                 )}
 
                 {/* Responsive Send/Stop buttons */}
@@ -1040,8 +1015,9 @@ function Composer(props: {
                   {!assistantAbortible ? (
                     <Button
                       key='composer-act'
+                      aria-label={micContinuation ? `Voice ${sendButtonLabel}` : sendButtonLabel}
                       fullWidth
-                      disabled={noConversation /* || noLLM*/}
+                      disabled={noConversation}
                       loading={sendStarted}
                       loadingPosition='end'
                       onClick={handleSendClicked}
@@ -1053,6 +1029,7 @@ function Composer(props: {
                   ) : (
                     <Button
                       key='composer-stop'
+                      aria-label='Stop response'
                       fullWidth
                       variant='soft'
                       disabled={noConversation}
@@ -1064,25 +1041,11 @@ function Composer(props: {
                     </Button>
                   )}
 
-                  {/* [Beam] Open Beam */}
-                  {/*{isText && <Tooltip title='Open Beam'>*/}
-                  {/*  <IconButton variant='outlined' disabled={noConversation || noLLM} onClick={handleSendTextBeamClicked}>*/}
-                  {/*    <ChatBeamIcon />*/}
-                  {/*  </IconButton>*/}
-                  {/*</Tooltip>}*/}
-
-                  {/* [Draw] Imagine */}
-                  {/* NOTE: disabled: as we have prompt enhancement in the TextArea (Draw Mode) already */}
-                  {/*{isDraw && !!composeText && <Tooltip title='Generate an image prompt'>*/}
-                  {/*  <IconButton variant='outlined' disabled={noConversation || noLLM} onClick={handleTextImagineClicked}>*/}
-                  {/*    <AutoAwesomeIcon />*/}
-                  {/*  </IconButton>*/}
-                  {/*</Tooltip>}*/}
-
                   {/* Mode expander */}
                   <IconButton
+                    aria-label='Chat execute mode'
                     variant={chatExecuteMenuShown ? 'outlined' : assistantAbortible ? 'soft' : isDraw ? undefined : undefined}
-                    disabled={noConversation /*|| chatExecuteMenuShown*/}
+                    disabled={noConversation}
                     onClick={showChatExecuteMenu}
                   >
                     <ExpandLessIcon />
@@ -1093,7 +1056,7 @@ function Composer(props: {
                 {isDesktop && showChatExtras && !assistantAbortible && (
                   <ButtonBeamMemo
                     color={beamButtonColor}
-                    disabled={noConversation /*|| noLLM*/}
+                    disabled={noConversation}
                     hasContent={!!composeText}
                     onClick={handleSendTextBeamClicked}
                   />
