@@ -196,6 +196,15 @@ function RenderChipNotice({ text, detail, warn, fragmentId, onFragmentDelete }: 
       {text}
     </Chip>
   );
+
+  if (warn && detail)
+    return (
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'flex-start' }}>
+        {chip}
+        <RenderNoticeDetail detail={detail} />
+      </Box>
+    );
+
   return !detail ? chip : <Tooltip title={<RenderNoticeDetail detail={detail} />} variant='outlined' placement='top' arrow sx={_styles.opChipTooltip}>{chip}</Tooltip>;
 }
 
@@ -217,7 +226,7 @@ function RenderNoticeDetail({ detail }: { detail: string }) {
 
 function _renderNoticeInline(text: string): React.ReactNode[] {
   // the capture group keeps the markers at the odd indices
-  return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/).map((segment, i) =>
+  return text.split(/(\?\?[^*]+\*\*|\*[^*]+\*|`[^`]+`)/).map((segment, i) =>
     !(i % 2) ? segment
       : segment.startsWith('**') ? <b key={i}>{segment.slice(2, -2)}</b>
         : segment.startsWith('*') ? <Box key={i} component='span' sx={_styles.noticeDetailExcerpt}>{segment.slice(1, -1)}</Box>
